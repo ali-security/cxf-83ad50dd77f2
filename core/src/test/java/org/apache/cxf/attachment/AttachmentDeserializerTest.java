@@ -726,6 +726,130 @@ public class AttachmentDeserializerTest extends Assert {
     }
 
     @Test
+    public void testBoundaryTooLong() throws Exception {
+        StringBuilder boundary = new StringBuilder();
+        for (int i = 0; i < 2040; i++) {
+            boundary.append('A');
+        }
+        boundary.append('B');
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("--").append(boundary).append("\r\n")
+            .append("Content-Type: text/xml; charset=UTF-8\r\n")
+            .append("\r\n")
+            .append("<envelope/>\r\n")
+            .append("--").append(boundary).append("--\r\n");
+
+        msg = new MessageImpl();
+        msg.setContent(InputStream.class, new ByteArrayInputStream(sb.toString().getBytes("UTF-8")));
+        msg.put(Message.CONTENT_TYPE, "multipart/related; boundary=\"" + boundary + "\"");
+        AttachmentDeserializer ad = new AttachmentDeserializer(msg);
+
+        try {
+            ad.initializeAttachments();
+            fail("Failure expected on too long boundary");
+        } catch (IOException ex) {
+            assertEquals("Invalid MIME boundary length", ex.getMessage());
+        }
+    }
+
+    @Test
+    public void testBoundaryTooLongInInputStream() throws Exception {
+        StringBuilder boundary = new StringBuilder();
+        for (int i = 0; i < 1000; i++) {
+            boundary.append('A');
+        }
+        boundary.append('B');
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("--").append(boundary).append("\r\n")
+            .append("Content-Type: text/xml; charset=UTF-8\r\n")
+            .append("\r\n")
+            .append("<envelope/>\r\n")
+            .append("--").append(boundary).append("--\r\n");
+
+        msg = new MessageImpl();
+        msg.setContent(InputStream.class, new ByteArrayInputStream(sb.toString().getBytes("UTF-8")));
+        // No boundary in the Content-Type, so it is detected from the message content
+        msg.put(Message.CONTENT_TYPE, "multipart/related");
+        AttachmentDeserializer ad = new AttachmentDeserializer(msg);
+
+        try {
+            ad.initializeAttachments();
+            fail("Failure expected on too long boundary");
+        } catch (IOException ex) {
+            assertEquals("Invalid MIME boundary length", ex.getMessage());
+        }
+    }
+
+    @Test
+    public void testBoundaryEmpty() throws Exception {
+        StringBuilder sb = new StringBuilder();
+        sb.append("--\r\n")
+            .append("Content-Type: text/xml; charset=UTF-8\r\n")
+            .append("\r\n")
+            .append("<envelope/>\r\n")
+            .append("----\r\n");
+
+        msg = new MessageImpl();
+        msg.setContent(InputStream.class, new ByteArrayInputStream(sb.toString().getBytes("UTF-8")));
+        msg.put(Message.CONTENT_TYPE, "multipart/related; boundary=\"\"");
+        AttachmentDeserializer ad = new AttachmentDeserializer(msg);
+
+        try {
+            ad.initializeAttachments();
+            fail("Failure expected on empty boundary");
+        } catch (IOException ex) {
+            assertEquals("Invalid MIME boundary length", ex.getMessage());
+        }
+    }
+
+    @Test
+    public void testBoundaryMaxLengthContextualProperty() throws Exception {
+        StringBuilder boundary = new StringBuilder();
+        for (int i = 0; i < 100; i++) {
+            boundary.append('A');
+        }
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("--").append(boundary).append("\r\n")
+            .append("Content-Type: text/xml; charset=UTF-8\r\n")
+            .append("\r\n")
+            .append("<envelope/>\r\n")
+            .append("--").append(boundary).append("--\r\n");
+
+        msg = new MessageImpl();
+        msg.setContent(InputStream.class, new ByteArrayInputStream(sb.toString().getBytes("UTF-8")));
+        msg.put(Message.CONTENT_TYPE, "multipart/related; boundary=\"" + boundary + "\"");
+        msg.put(AttachmentDeserializer.ATTACHMENT_MAX_BOUNDARY_LENGTH, "100");
+        AttachmentDeserializer ad = new AttachmentDeserializer(msg);
+        ad.initializeAttachments();
+        assertEquals("<envelope/>", IOUtils.toString(msg.getContent(InputStream.class)));
+    }
+
+    @Test
+    public void testBoundaryMaxLength() throws Exception {
+        StringBuilder boundary = new StringBuilder();
+        for (int i = 0; i < 70; i++) {
+            boundary.append('A');
+        }
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("--").append(boundary).append("\r\n")
+            .append("Content-Type: text/xml; charset=UTF-8\r\n")
+            .append("\r\n")
+            .append("<envelope/>\r\n")
+            .append("--").append(boundary).append("--\r\n");
+
+        msg = new MessageImpl();
+        msg.setContent(InputStream.class, new ByteArrayInputStream(sb.toString().getBytes("UTF-8")));
+        msg.put(Message.CONTENT_TYPE, "multipart/related; boundary=\"" + boundary + "\"");
+        AttachmentDeserializer ad = new AttachmentDeserializer(msg);
+        ad.initializeAttachments();
+        assertEquals("<envelope/>", IOUtils.toString(msg.getContent(InputStream.class)));
+    }
+
+    @Test
     public void testManyAttachmentHeadersInAttachmentPart() throws Exception {
         StringBuilder sb = new StringBuilder(10000);
         sb.append("------=_Part_34950_1098328613.1263781527359\n")
