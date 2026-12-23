@@ -35,4 +35,11 @@ public class PackageUtilsTest extends Assert {
         String className = "HelloWorld";
         assertEquals("Should return empty string", "", PackageUtils.getPackageName(className));
     }
+
+    @Test
+    public void testGetPackageNameByNameSpaceURI() throws Exception {
+        // a leading character that is not valid anywhere in an identifier must not survive
+        assertEquals("org.apache.cxf.__a.__b.__",
+                PackageUtils.getPackageNameByNameSpaceURI("http://cxf.apache.org/\"a/;b/{"));
+    }
 }
